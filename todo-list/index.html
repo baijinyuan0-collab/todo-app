@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>学习任务管理系统</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --text: #172033;
+      --muted: #6b7280;
+      --line: rgba(255, 255, 255, 0.62);
+      --panel: rgba(255, 255, 255, 0.72);
+      --panel-strong: rgba(255, 255, 255, 0.88);
+      --blue: #007aff;
+      --blue-deep: #0956d8;
+      --red: #ff453a;
+      --shadow: 0 24px 70px rgba(56, 72, 99, 0.18);
+      --radius: 24px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 16% 12%, rgba(118, 199, 255, 0.48), transparent 28%),
+        radial-gradient(circle at 88% 18%, rgba(255, 182, 193, 0.42), transparent 30%),
+        radial-gradient(circle at 50% 88%, rgba(178, 236, 204, 0.42), transparent 32%),
+        linear-gradient(135deg, #f7fbff 0%, #eef4ff 45%, #fff8fb 100%);
+      background-attachment: fixed;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: linear-gradient(rgba(255, 255, 255, 0.24) 1px, transparent 1px);
+      background-size: 100% 9px;
+      opacity: 0.28;
+    }
+
+    .app {
+      width: min(100%, 1040px);
+      margin: 0 auto;
+      padding: 34px 18px;
+      position: relative;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 22px;
+      align-items: end;
+      margin-bottom: 22px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--blue-deep);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(34px, 6vw, 62px);
+      line-height: 1.04;
+      letter-spacing: 0;
+    }
+
+    .today {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .quote {
+      margin: 16px 0 0;
+      width: min(100%, 660px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 14px 16px;
+      color: #314155;
+      background: rgba(255, 255, 255, 0.52);
+      box-shadow: 0 12px 34px rgba(56, 72, 99, 0.10);
+      backdrop-filter: blur(18px);
+    }
+
+    .summary {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .pill {
+      min-width: 92px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.66);
+      text-align: center;
+      box-shadow: 0 14px 34px rgba(56, 72, 99, 0.11);
+      backdrop-filter: blur(18px);
+    }
+
+    .pill strong {
+      display: block;
+      color: var(--blue);
+      font-size: 26px;
+      line-height: 1;
+      margin-bottom: 5px;
+    }
+
+    .pill span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      backdrop-filter: blur(24px);
+    }
+
+    .composer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 20px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.36));
+      border-bottom: 1px solid rgba(210, 221, 235, 0.56);
+    }
+
+    input,
+    button {
+      font: inherit;
+    }
+
+    #taskInput,
+    #datePicker {
+      width: 100%;
+      border: 1px solid rgba(183, 196, 214, 0.72);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--text);
+      outline: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+
+    #taskInput {
+      min-height: 54px;
+      padding: 0 18px;
+      font-size: 16px;
+    }
+
+    #datePicker {
+      min-height: 42px;
+      max-width: 170px;
+      padding: 0 12px;
+    }
+
+    #taskInput:focus,
+    #datePicker:focus {
+      border-color: rgba(0, 122, 255, 0.86);
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.15);
+    }
+
+    button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 16px;
+      padding: 0 18px;
+      cursor: pointer;
+      color: #ffffff;
+      background: linear-gradient(180deg, #2f95ff 0%, #007aff 100%);
+      box-shadow: 0 12px 26px rgba(0, 122, 255, 0.24);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      opacity: 0.94;
+      box-shadow: 0 16px 32px rgba(0, 122, 255, 0.28);
+    }
+
+    button:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(210, 221, 235, 0.56);
+      background: rgba(255, 255, 255, 0.38);
+    }
+
+    .date-group,
+    .action-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .soft-button {
+      color: #1c3f66;
+      background: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 10px 24px rgba(56, 72, 99, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+    }
+
+    .danger-button {
+      color: #a12b24;
+      background: rgba(255, 235, 233, 0.86);
+      box-shadow: 0 10px 22px rgba(255, 69, 58, 0.12);
+      border: 1px solid rgba(255, 182, 177, 0.64);
+    }
+
+    .tasks {
+      min-height: 430px;
+      padding: 12px;
+    }
+
+    .task-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+    }
+
+    .task {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.74);
+      border-radius: 20px;
+      padding: 14px;
+      background: rgba(255, 255, 255, 0.70);
+      box-shadow: 0 12px 28px rgba(56, 72, 99, 0.09);
+    }
+
+    .task input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .task-text {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      color: #1e293b;
+      line-height: 1.45;
+      font-weight: 650;
+    }
+
+    .task.done .task-text {
+      color: #8a94a6;
+      text-decoration: line-through;
+      font-weight: 500;
+    }
+
+    .task-meta {
+      display: block;
+      margin-top: 5px;
+      color: #8a94a6;
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .delete-btn {
+      min-width: 58px;
+      padding: 0 14px;
+      color: #b42318;
+      background: rgba(255, 236, 234, 0.9);
+      border: 1px solid rgba(255, 190, 184, 0.74);
+      box-shadow: 0 8px 18px rgba(180, 35, 24, 0.10);
+    }
+
+    .empty {
+      display: grid;
+      place-items: center;
+      min-height: 280px;
+      color: #788397;
+      text-align: center;
+      font-size: 16px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgba(28, 38, 55, 0.30);
+      backdrop-filter: blur(14px);
+      z-index: 10;
+    }
+
+    .modal-backdrop.show {
+      display: grid;
+    }
+
+    .history-modal {
+      width: min(100%, 560px);
+      max-height: min(680px, 88vh);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      border-radius: 28px;
+      background: rgba(247, 250, 255, 0.86);
+      box-shadow: 0 34px 90px rgba(35, 48, 70, 0.30);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 20px 20px 14px;
+      border-bottom: 1px solid rgba(210, 221, 235, 0.58);
+    }
+
+    .modal-header h2 {
+      margin: 0 0 5px;
+      font-size: 22px;
+    }
+
+    .modal-header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .close-button {
+      width: 42px;
+      min-width: 42px;
+      height: 42px;
+      padding: 0;
+      color: #4b5563;
+      background: rgba(255, 255, 255, 0.76);
+      box-shadow: 0 8px 18px rgba(56, 72, 99, 0.12);
+      font-size: 24px;
+      line-height: 1;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+      overflow: auto;
+    }
+
+    .history-item {
+      width: 100%;
+      min-height: 64px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      border-radius: 18px;
+      padding: 12px 14px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 10px 22px rgba(56, 72, 99, 0.09);
+      text-align: left;
+    }
+
+    .history-item.active {
+      border-color: rgba(0, 122, 255, 0.52);
+      box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.12);
+    }
+
+    .history-date {
+      font-weight: 750;
+    }
+
+    .history-count {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .history-empty {
+      min-height: 160px;
+      border: 1px dashed rgba(116, 130, 151, 0.36);
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.42);
+    }
+
+    @media (max-width: 760px) {
+      .app {
+        padding: 22px 12px;
+      }
+
+      header {
+        grid-template-columns: 1fr;
+      }
+
+      .summary {
+        justify-content: stretch;
+      }
+
+      .pill {
+        flex: 1 1 90px;
+      }
+
+      .composer {
+        grid-template-columns: 1fr;
+        padding: 14px;
+      }
+
+      .toolbar {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 14px;
+      }
+
+      .date-group,
+      .action-group {
+        align-items: stretch;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .date-group label {
+        grid-column: 1 / -1;
+      }
+
+      #datePicker {
+        max-width: none;
+      }
+
+      .task {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+
+      .delete-btn {
+        grid-column: 2;
+        justify-self: start;
+      }
+    }
+
+    @media (max-width: 460px) {
+      .date-group,
+      .action-group {
+        grid-template-columns: 1fr;
+      }
+
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <p class="eyebrow">今日学习计划</p>
+        <h1>学习任务管理系统</h1>
+        <p class="today" id="todayText"></p>
+        <p class="quote" id="quoteText"></p>
+      </div>
+      <div class="summary" aria-label="任务统计">
+        <div class="pill">
+          <strong id="totalCount">0</strong>
+          <span>全部</span>
+        </div>
+        <div class="pill">
+          <strong id="doneCount">0</strong>
+          <span>完成</span>
+        </div>
+        <div class="pill">
+          <strong id="leftCount">0</strong>
+          <span>待办</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="panel" aria-label="学习任务管理系统">
+      <form class="composer" id="taskForm">
+        <input id="taskInput" type="text" placeholder="输入一个学习任务，例如：背 30 个单词" autocomplete="off" maxlength="120">
+        <button type="submit">添加任务</button>
+      </form>
+
+      <div class="toolbar">
+        <div class="date-group">
+          <label for="datePicker">查看日期</label>
+          <input id="datePicker" type="date">
+          <button class="soft-button" id="todayButton" type="button">回到今天</button>
+        </div>
+        <div class="action-group">
+          <button class="soft-button" id="historyButton" type="button">历史任务</button>
+          <button class="danger-button" id="clearDoneButton" type="button">清除已完成</button>
+        </div>
+      </div>
+
+      <section class="tasks" aria-live="polite">
+        <ul class="task-list" id="taskList"></ul>
+        <div class="empty" id="emptyState">这一天还没有学习任务。</div>
+      </section>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <section class="history-modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="historyTitle">历史任务</h2>
+          <p>选择日期后会回到对应的学习任务列表。</p>
+        </div>
+        <button class="close-button" id="closeHistoryButton" type="button" aria-label="关闭历史任务窗口">×</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </section>
+  </div>
+
+  <script>
+    const storageKey = "todo-list-history-v1";
+    const quotes = [
+      "每天进步一点点，长期坚持就会看见答案。",
+      "把今天学扎实，就是给明天的自己铺路。",
+      "专注不是天赋，是一次次把注意力带回来的选择。",
+      "学习不怕慢，只怕停。现在开始就很好。",
+      "完成一个小任务，也是在建立更强的自己。",
+      "真正的积累，常常发生在安静重复的日子里。",
+      "不要等状态完美，先完成今天能完成的一步。",
+      "你认真对待的每一分钟，都会在未来回应你。"
+    ];
+
+    const taskForm = document.querySelector("#taskForm");
+    const taskInput = document.querySelector("#taskInput");
+    const taskList = document.querySelector("#taskList");
+    const emptyState = document.querySelector("#emptyState");
+    const datePicker = document.querySelector("#datePicker");
+    const todayButton = document.querySelector("#todayButton");
+    const historyButton = document.querySelector("#historyButton");
+    const clearDoneButton = document.querySelector("#clearDoneButton");
+    const historyModal = document.querySelector("#historyModal");
+    const closeHistoryButton = document.querySelector("#closeHistoryButton");
+    const historyList = document.querySelector("#historyList");
+    const todayText = document.querySelector("#todayText");
+    const quoteText = document.querySelector("#quoteText");
+    const totalCount = document.querySelector("#totalCount");
+    const doneCount = document.querySelector("#doneCount");
+    const leftCount = document.querySelector("#leftCount");
+
+    let tasksByDate = loadTasks();
+    let selectedDate = getDateKey(new Date());
+
+    datePicker.value = selectedDate;
+    todayText.textContent = formatLongDate(new Date());
+    quoteText.textContent = getDailyQuote();
+    render();
+
+    taskForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = taskInput.value.trim();
+
+      if (!text) {
+        taskInput.focus();
+        return;
+      }
+
+      const task = {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        text,
+        done: false,
+        createdAt: new Date().toISOString()
+      };
+
+      tasksByDate[selectedDate] = [...getTasksForDate(selectedDate), task];
+      taskInput.value = "";
+      saveAndRender();
+    });
+
+    taskList.addEventListener("change", (event) => {
+      if (!event.target.matches("[data-action='toggle']")) return;
+
+      const taskId = event.target.dataset.id;
+      tasksByDate[selectedDate] = getTasksForDate(selectedDate).map((task) => {
+        if (task.id !== taskId) return task;
+        return {
+          ...task,
+          done: event.target.checked,
+          completedAt: event.target.checked ? new Date().toISOString() : null
+        };
+      });
+      saveAndRender();
+    });
+
+    taskList.addEventListener("click", (event) => {
+      if (!event.target.matches("[data-action='delete']")) return;
+
+      const taskId = event.target.dataset.id;
+      tasksByDate[selectedDate] = getTasksForDate(selectedDate).filter((task) => task.id !== taskId);
+      saveAndRender();
+    });
+
+    datePicker.addEventListener("change", () => {
+      selectedDate = datePicker.value || getDateKey(new Date());
+      render();
+    });
+
+    todayButton.addEventListener("click", () => {
+      selectedDate = getDateKey(new Date());
+      datePicker.value = selectedDate;
+      render();
+    });
+
+    historyButton.addEventListener("click", () => {
+      renderHistory();
+      openHistoryModal();
+    });
+
+    closeHistoryButton.addEventListener("click", closeHistoryModal);
+
+    historyModal.addEventListener("click", (event) => {
+      if (event.target === historyModal) {
+        closeHistoryModal();
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && historyModal.classList.contains("show")) {
+        closeHistoryModal();
+      }
+    });
+
+    clearDoneButton.addEventListener("click", () => {
+      tasksByDate[selectedDate] = getTasksForDate(selectedDate).filter((task) => !task.done);
+      saveAndRender();
+    });
+
+    historyList.addEventListener("click", (event) => {
+      const item = event.target.closest("[data-date]");
+      if (!item) return;
+
+      selectedDate = item.dataset.date;
+      datePicker.value = selectedDate;
+      closeHistoryModal();
+      render();
+    });
+
+    function render() {
+      const tasks = getTasksForDate(selectedDate);
+      renderTasks(tasks);
+      renderSummary(tasks);
+      renderHistory();
+    }
+
+    function renderTasks(tasks) {
+      taskList.innerHTML = "";
+      emptyState.hidden = tasks.length > 0;
+
+      tasks.forEach((task) => {
+        const item = document.createElement("li");
+        item.className = `task${task.done ? " done" : ""}`;
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = task.done;
+        checkbox.dataset.action = "toggle";
+        checkbox.dataset.id = task.id;
+        checkbox.setAttribute("aria-label", "标记学习任务完成");
+
+        const textWrap = document.createElement("div");
+        textWrap.className = "task-text";
+        textWrap.textContent = task.text;
+
+        const meta = document.createElement("small");
+        meta.className = "task-meta";
+        meta.textContent = task.done && task.completedAt
+          ? `完成于 ${formatTime(task.completedAt)}`
+          : `创建于 ${formatTime(task.createdAt)}`;
+        textWrap.appendChild(meta);
+
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "delete-btn";
+        deleteButton.type = "button";
+        deleteButton.textContent = "删除";
+        deleteButton.dataset.action = "delete";
+        deleteButton.dataset.id = task.id;
+
+        item.append(checkbox, textWrap, deleteButton);
+        taskList.appendChild(item);
+      });
+    }
+
+    function renderSummary(tasks) {
+      const completed = tasks.filter((task) => task.done).length;
+      totalCount.textContent = tasks.length;
+      doneCount.textContent = completed;
+      leftCount.textContent = tasks.length - completed;
+    }
+
+    function renderHistory() {
+      const dates = Object.keys(tasksByDate)
+        .filter((date) => Array.isArray(tasksByDate[date]) && tasksByDate[date].length > 0)
+        .sort((a, b) => b.localeCompare(a));
+
+      historyList.innerHTML = "";
+
+      if (dates.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "history-empty";
+        empty.textContent = "暂无历史记录。";
+        historyList.appendChild(empty);
+        return;
+      }
+
+      dates.forEach((date) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = `history-item${date === selectedDate ? " active" : ""}`;
+        item.dataset.date = date;
+
+        const dateText = document.createElement("span");
+        dateText.className = "history-date";
+        dateText.textContent = formatShortDate(date);
+
+        const countText = document.createElement("span");
+        countText.className = "history-count";
+        const total = tasksByDate[date].length;
+        const done = tasksByDate[date].filter((task) => task.done).length;
+        countText.textContent = `${done}/${total} 完成`;
+
+        item.append(dateText, countText);
+        historyList.appendChild(item);
+      });
+    }
+
+    function openHistoryModal() {
+      historyModal.classList.add("show");
+      closeHistoryButton.focus();
+    }
+
+    function closeHistoryModal() {
+      historyModal.classList.remove("show");
+      historyButton.focus();
+    }
+
+    function getTasksForDate(date) {
+      return tasksByDate[date] || [];
+    }
+
+    function saveAndRender() {
+      tasksByDate = removeEmptyDates(tasksByDate);
+      localStorage.setItem(storageKey, JSON.stringify(tasksByDate));
+      render();
+    }
+
+    function loadTasks() {
+      try {
+        return JSON.parse(localStorage.getItem(storageKey)) || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function removeEmptyDates(data) {
+      return Object.fromEntries(
+        Object.entries(data).filter(([, tasks]) => Array.isArray(tasks) && tasks.length > 0)
+      );
+    }
+
+    function getDailyQuote() {
+      const today = getDateKey(new Date());
+      const seed = today.split("-").reduce((sum, part) => sum + Number(part), 0);
+      return quotes[seed % quotes.length];
+    }
+
+    function getDateKey(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function formatLongDate(date) {
+      return date.toLocaleDateString("zh-CN", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        weekday: "long"
+      });
+    }
+
+    function formatShortDate(dateKey) {
+      const date = new Date(`${dateKey}T00:00:00`);
+      return date.toLocaleDateString("zh-CN", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        weekday: "short"
+      });
+    }
+
+    function formatTime(isoString) {
+      return new Date(isoString).toLocaleTimeString("zh-CN", {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+  </script>
+</body>
+</html>
